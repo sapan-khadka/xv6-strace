@@ -165,11 +165,14 @@ syscall(void)
 
   num = p->trapframe->a7;
   if(num > 0 && num < NELEM(syscalls) && syscalls[num]) {
+    uint64 arg0 = p->trapframe->a0;
     p->trapframe->a0 = syscalls[num]();
-    // num is bounded; use unsigned shift to avoid C undefined behavior.
     if(num < NELEM(syscall_names) && syscall_names[num] &&
-       (p->trace_mask & (1U << num)))
-      printf("pid %d: syscall %s\n", p->pid, syscall_names[num]);
+       ((p->trace_mask >> num) & 1)){
+      printf("%d: syscall %s (%lu) -> %lu\n",
+             p->pid, syscall_names[num],
+             arg0, p->trapframe->a0);
+    }
   } else {
     printf("%d %s: unknown sys call %d\n",
             p->pid, p->name, num);
