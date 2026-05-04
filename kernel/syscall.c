@@ -101,6 +101,34 @@ extern uint64 sys_unlink(void);
 extern uint64 sys_link(void);
 extern uint64 sys_mkdir(void);
 extern uint64 sys_close(void);
+extern uint64 sys_trace(void);
+
+// Names for each system call, indexed by syscall number.
+static const char *syscall_names[] = {
+  "",         // 0 - unused
+  "fork",     // 1
+  "exit",     // 2
+  "wait",     // 3
+  "pipe",     // 4
+  "read",     // 5
+  "kill",     // 6
+  "exec",     // 7
+  "fstat",    // 8
+  "chdir",    // 9
+  "dup",      // 10
+  "getpid",   // 11
+  "sbrk",     // 12
+  "pause",    // 13
+  "uptime",   // 14
+  "open",     // 15
+  "write",    // 16
+  "mknod",    // 17
+  "unlink",   // 18
+  "link",     // 19
+  "mkdir",    // 20
+  "close",    // 21
+  "trace",    // 22
+};
 
 // An array mapping syscall numbers from syscall.h
 // to the function that handles the system call.
@@ -126,6 +154,7 @@ static uint64 (*syscalls[])(void) = {
 [SYS_link]    sys_link,
 [SYS_mkdir]   sys_mkdir,
 [SYS_close]   sys_close,
+[SYS_trace]   sys_trace,
 };
 
 void
@@ -136,9 +165,11 @@ syscall(void)
 
   num = p->trapframe->a7;
   if(num > 0 && num < NELEM(syscalls) && syscalls[num]) {
-    // Use num to lookup the system call function for num, call it,
-    // and store its return value in p->trapframe->a0
     p->trapframe->a0 = syscalls[num]();
+    // num is bounded; use unsigned shift to avoid C undefined behavior.
+    if(num < NELEM(syscall_names) && syscall_names[num] &&
+       (p->trace_mask & (1U << num)))
+      printf("pid %d: syscall %s\n", p->pid, syscall_names[num]);
   } else {
     printf("%d %s: unknown sys call %d\n",
             p->pid, p->name, num);

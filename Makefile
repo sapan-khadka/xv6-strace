@@ -142,6 +142,8 @@ UPROGS=\
 	$U/_grind\
 	$U/_wc\
 	$U/_zombie\
+	$U/_test_trace\
+	$U/_tracebench\
 	$U/_logstress\
 	$U/_forphan\
 	$U/_dorphan\
@@ -174,13 +176,23 @@ QEMUOPTS += -global virtio-mmio.force-legacy=false
 QEMUOPTS += -drive file=fs.img,if=none,format=raw,id=x0
 QEMUOPTS += -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
 
-qemu: check-qemu-version $K/kernel fs.img
+# Release fs.img if a previous QEMU (e.g. from VS Code "Run" twice) is still running.
+qemu-fs-unlock:
+	@if command -v lsof >/dev/null 2>&1; then \
+	  for p in `lsof -t fs.img 2>/dev/null`; do \
+	    echo "Stopping PID $$p (still had fs.img open)"; \
+	    kill $$p 2>/dev/null || true; \
+	  done; \
+	fi
+	@sleep 0.3
+
+qemu: check-qemu-version qemu-fs-unlock $K/kernel fs.img
 	$(QEMU) $(QEMUOPTS)
 
 .gdbinit: .gdbinit.tmpl-riscv
 	sed "s/:1234/:$(GDBPORT)/" < $^ > $@
 
-qemu-gdb: $K/kernel .gdbinit fs.img
+qemu-gdb: qemu-fs-unlock $K/kernel .gdbinit fs.img
 	@echo "*** Now run 'gdb' in another window." 1>&2
 	$(QEMU) $(QEMUOPTS) -S $(QEMUGDB)
 
