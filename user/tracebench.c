@@ -3,38 +3,78 @@
 #include "user/user.h"
 #include "kernel/syscall.h"
 
-enum { NCALLS = 50000 };
-
 int
-main(void)
+main(int argc, char *argv[])
 {
+  int n = 100;
   int i;
-  int t0, t1, t2, t3;
+  int start, baseline, traced;
 
-  trace(0);
-  t0 = uptime();
-  for(i = 0; i < NCALLS; i++)
-    getpid();
-  t1 = uptime();
-
-  trace(1 << SYS_getpid);
-  t2 = uptime();
-  for(i = 0; i < NCALLS; i++)
-    getpid();
-  t3 = uptime();
-
-  printf("tracebench: %d getpid() calls\n", NCALLS);
-  printf("tracebench: ticks without tracing: %d\n", t1 - t0);
-  printf("tracebench: ticks with tracing:    %d\n", t3 - t2);
-  if(t1 > t0 && t3 >= t2){
-    int base = t1 - t0;
-    int traced = t3 - t2;
-    printf("tracebench: overhead ticks: %d\n", traced - base);
-    if(base > 0)
-      printf("tracebench: ratio traced/base: %d.%d\n",
-             traced / base, (traced * 10 / base) % 10);
+  if (argc > 2) {
+    fprintf(2, "Usage: tracebench [calls]\n");
+    exit(1);
   }
 
-  trace(0);
+  if (argc == 2) {
+    n = 0;
+    for (i = 0; argv[1][i]; i++) {
+      char c = argv[1][i];
+      if (c < '0' || c > '9') {
+        fprintf(2, "Invalid call count\n");
+        exit(1);
+      }
+      n = n * 10 + (c - '0');
+      if (n > 10000) {
+        fprintf(2, "Maximum is 10000 calls\n");
+        exit(1);
+      }
+    }
+  }
+
+  if (n < 1) {
+    fprintf(2, "Minimum is 1 call\n");
+    exit(1);
+  }
+
+  if (trace(0) < 0)
+    exit(1);
+
+  start = uptime();
+
+  for (i = 0; i < n; i++)
+    getpid();
+
+  baseline = uptime() - start;
+
+  if (trace(1U << SYS_getpid) < 0)
+    exit(1);
+
+  start = uptime();
+
+  for (i = 0; i < n; i++)
+    getpid();
+
+  traced = uptime() - start;
+
+  if (trace(0) < 0)
+    exit(1);
+
+  printf("\n===== TRACE BENCHMARK =====\n");
+  printf("Calls per mode: %d\n", n);
+  printf("Baseline ticks: %d\n", baseline);
+  printf("Traced ticks: %d\n", traced);
+  printf("Difference: %d ticks\n", traced - baseline);
+
+  if (baseline > 0) {
+    printf("Ratio: %d.%dx\n",
+           traced / baseline,
+           (traced * 10 / baseline) % 10);
+  } else {
+    printf("Ratio unavailable: baseline below timer resolution\n");
+  }
+
+  printf("Includes kernel console logging overhead.\n");
+  printf("tracebench: completed\n");
+
   exit(0);
 }
