@@ -1,9 +1,9 @@
 # Verified Test Results — xv6-strace
 
-**Execution date:** December 14, 2026 (U.S. Central time)  
-**Host:** Apple Silicon macOS (`arm64`)  
-**Compiler:** RISC-V ELF GCC 16.1.0  
-**Emulator:** QEMU 11.0.0  
+**Execution date:** December 14, 2026 (U.S. Central time)
+**Host:** Apple Silicon macOS (`arm64`)
+**Compiler:** RISC-V ELF GCC 16.1.0
+**Emulator:** QEMU 11.0.0
 **Development branch:** `portfolio-improvements` (local, not yet published when these observations were collected)
 
 The evidence below is from actual terminal output supplied during the review. These are local results, not a claimed GitHub Actions CI run.
